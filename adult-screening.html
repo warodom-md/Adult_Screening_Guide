@@ -358,6 +358,75 @@
 })();
 </script>
 <!-- </bedside-support> -->
+<!-- <bedside-version> -->
+<script id="bedside-version" data-from="#app span:has(>span.bg-emerald-500)" data-log="[data-action=open-legend]" data-after="#app" data-show="#changelog">
+// Moves the version number of an app from its header to the bottom of the page, as on the MED Library home page.
+// The new pill taps the app's own (now hidden) version button, so each app keeps its own update log.
+// Each app carries its own copy (put in by version-install.js), so it still works offline as one file.
+// The settings are on the script tag:
+//   data-from: the version number in the header; data-log: the button that opens the log, if that one does not
+//   data-in: the part of the page it goes at the end of; or data-after: the part it goes right after (for React apps)
+//   data-show: the place of the log in the box that opens, for an app that keeps its log at the end of another box
+//   data-pad: extra room below, up to 1023 px wide, for apps with a bar at the bottom of the screen
+//   data-also: anything else to hide, such as a second version number
+(function () {
+  'use strict';
+  var me = document.currentScript, set = me.dataset, root = document.documentElement;
+  if (window.bedsideVersion || !window.MutationObserver) return;
+  window.bedsideVersion = 1;
+  var line = document.createElement('p'), pill = document.createElement('button'), css = document.createElement('style');
+  line.id = 'bv-line'; pill.type = 'button'; pill.id = 'bv-pill';
+  pill.setAttribute('aria-haspopup', 'dialog');
+  line.appendChild(pill);
+  css.textContent =
+    [set.from, set.also].filter(Boolean).join(',') + '{display:none!important}' +
+    '#bv-line{box-sizing:border-box;grid-column:1/-1;flex:none;width:auto;max-width:none;margin:0;padding:18px 12px calc(18px + env(safe-area-inset-bottom));text-align:center}' +
+    '#bv-pill{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:auto;height:auto;min-height:36px;margin:0;padding:0 13px;border:1px solid #e2e8f0;border-radius:99px;' +
+    'background:#fff;box-shadow:0 1px 2px #0f172a0d;color:#64748b;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2;letter-spacing:0;text-transform:none;white-space:nowrap;cursor:pointer}' +
+    '#bv-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#10b981}' +
+    '#bv-pill::after{content:"";position:absolute;inset:-5px}' + // a larger area to tap
+    '#bv-pill:hover{background:#f8fafc}' +
+    '#bv-pill:focus-visible{outline:2px solid #6366f1;outline-offset:2px}' +
+    '.bv-dark #bv-pill{border-color:#263449;background:#151f32;color:#94a3b8}.bv-dark #bv-pill:hover{background:#1b2740}' +
+    (set.pad ? '@media (max-width:1023px){#bv-line{margin-bottom:' + set.pad + '}}' : '') +
+    '@media print{#bv-line{display:none!important}}';
+  document.head.appendChild(css); // at once, so the header does not show it first
+
+  function dark() { // from the page itself, because the apps mark dark mode in different ways
+    var c = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || [];
+    return c.length > 2 && c[3] !== '0' && +c[0] + +c[1] + +c[2] < 300;
+  }
+  function find(q) { return q && document.querySelector(q); }
+  function put(name, v) { if (pill.getAttribute(name) !== v) pill.setAttribute(name, v); }
+  // Changes the page only when something differs, because it runs again after every change of the page
+  function place() {
+    var from = find(set.from), box = find(set.in), after = find(set.after), v = from && from.textContent.match(/\d+(\.\d+)+/);
+    if (line.hidden !== !v) line.hidden = !v;
+    if (!v) return;
+    if (pill.textContent !== 'v' + v[0]) pill.textContent = 'v' + v[0];
+    put('title', /[ก-๙]/.test(from.title) || /^th/.test(root.lang) ? 'ประวัติการอัปเดต' : 'Update log');
+    if (box && box.lastElementChild !== line) box.appendChild(line);
+    else if (after && after.nextElementSibling !== line) after.after(line);
+    var d = dark() ? 'bv-dark' : '';
+    if (line.className !== d) line.className = d;
+  }
+  pill.addEventListener('click', function (e) {
+    e.stopPropagation(); // a tap outside closes some logs
+    (find(set.log) || find(set.from)).click();
+    var log = find(set.show);
+    if (log) log.scrollIntoView();
+  });
+
+  function start() {
+    place();
+    var due = 0; // at most once per frame, for apps that redraw all the time
+    function soon() { if (!due) due = requestAnimationFrame(function () { due = 0; place(); }); }
+    new MutationObserver(soon).observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['lang', 'class', 'title', 'data-theme'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- </bedside-version> -->
   <script>
     // Bedside UI: theme before first paint = the user's own toggle choice, else the device setting, else light.
     // Storage key ads-theme-v2 (older saved choices under ads-theme are ignored).
@@ -1233,8 +1302,12 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 
   <script>
     (function () {
-      const APP_VERSION = 'v1.19';
+      const APP_VERSION = 'v1.20';
       const changelogData = [{
+        version: 'v1.20', date: { th: '24 ธันวาคม 2569', en: 'December 24, 2026' },
+        features: { th: ['เลขเวอร์ชันย้ายไปอยู่ด้านล่างของหน้า เหมือนหน้าแรกของ MED Library แตะเพื่อเปิดประวัติการอัปเดตนี้'], en: ['The version number is now at the bottom of the page, as on the MED Library home page. Tap it to open this update log.'] },
+        bugs: { th: [], en: [] }
+      }, {
         version: 'v1.19', date: { th: '2 ธันวาคม 2569', en: 'December 2, 2026' },
         features: { th: ['แหล่งอ้างอิงบนการ์ดแสดงทีละบรรทัด', 'ปุ่ม “ทั้งหมด” แสดงทุกหมวดพร้อมกัน', 'รายการที่ไม่แนะนำถูกรวมเข้าหมวดที่เกี่ยวข้อง (เช่น สารบ่งชี้มะเร็งในหมวดมะเร็ง, EKG ในหมวดแล็บ) และเอาแท็บไม่แนะนำออก', 'เพิ่มการ์ดไทรอยด์ (ตรวจ TSH ในกลุ่มเสี่ยง) พร้อมปัจจัยเสี่ยง 7 ข้อตามคำแนะนำสมาคมต่อมไร้ท่อฯ 2568', 'การ์ดเบาหวานแสดงระดับหลักฐานและการแปลผล FPG จากแนวทางเบาหวาน 2566 (บันทึกไฟล์ไว้ใช้ออฟไลน์)', 'การ์ดไทรอยด์ในหมวดไม่แนะนำใช้คำแนะนำสมาคมต่อมไร้ท่อฯ 2568 (ตรวจ TSH เฉพาะกลุ่มเสี่ยง) แทน USPSTF', 'Thai CV Risk แสดงว่ากรมการแพทย์แนะนำใน ≥60 ปี พร้อมเชิงอรรถว่าคะแนนใช้ได้ถึง 70 ปี, แก้ข้อความการ์ด Anti-HCV, และเพิ่มระดับหลักฐานจากแนวทางอื่น (HT 2567, มะเร็งตับ 2564, CKD 2565) ควบคู่กับของกรมการแพทย์', 'การ์ดคัดกรองแสดงระดับคุณภาพหลักฐานจากตารางกรมการแพทย์ 2565 และ CBC ใช้อายุ 19–60 ปีตามกลุ่มวัยทำงานของกรมการแพทย์ (หน้า 8: 0–18 ปีเป็นเด็กและวัยรุ่น)', 'เพิ่มรายละเอียดและระดับหลักฐานของรายการที่ไม่แนะนำ (PSA, CXR, กรดยูริก, BUN, เอนไซม์ตับ) จากภาคผนวก ก ของกรมการแพทย์ 2565', 'การ์ด HBsAg ระบุว่าเป็นการค้นหาปัจจัยเสี่ยงมะเร็งตับตามตาราง 2.2', 'ทุกการ์ดแยกรายละเอียดตามแหล่ง: [กรมการแพทย์ 2565] ก่อน แล้วตามด้วย [แนวทางอื่น — ชื่อแนวทาง]; การ์ดสารบ่งชี้มะเร็งแยกแต่ละตัวตามแนวทางของตัวเอง (CEA, CA125, AFP, CA19-9 = USPSTF 2019); ตรวจทานเนื้อหา: แก้กลุ่มเสี่ยงของ AFP แยกการ์ด HIV และมะเร็งตับตามแนวทาง และให้ภาษาอังกฤษตรงกับภาษาไทย; การ์ดเฉพาะกลุ่มเสี่ยงทุกใบ (วัณโรค, HIV, โรคจากการทำงาน, ตั้งครรภ์, มะเร็งตับ, มะเร็งปอด, ลำไส้กลุ่มเสี่ยงสูงและประวัติครอบครัว, ปากมดลูกหลังรักษาและภูมิคุ้มกันต่ำ) แสดงเป็นสีเทาจนกว่าจะเลือกปัจจัยเสี่ยง; ทุกการ์ดแสดงปัจจัยเสี่ยงเป็นปุ่มชื่อย่อ กดเพื่อเลือกในแผงปัจจัยเสี่ยง และพับเหลือเฉพาะที่เลือกพร้อม "+N"; ป้ายบนการ์ดใช้ “สำหรับ:” แทน “อายุ:” เมื่อเป็นกลุ่มเสี่ยงไม่ใช่อายุ; ภาษาอังกฤษเป็นค่าเริ่มต้น; ธีมตามการตั้งค่าของอุปกรณ์ (ถ้าไม่มีใช้สว่าง) เว้นแต่เลือกเองด้วยปุ่มพระอาทิตย์/พระจันทร์; คู่มือ สปสช. และสไลด์ สปสช. แสดงเป็นแหล่งเดียว (TH NHSO 2569); หัวข้อแนวทางแสดงเฉพาะชื่อแนวทาง (ไม่มีคำว่า “แนวทางอื่น —”); เลือก adenoma เสี่ยงต่ำและเสี่ยงสูง หรือการตัดมดลูกสองแบบ พร้อมกันไม่ได้แล้ว; การ์ดปากมดลูกแสดงปุ่ม “เพศสัมพันธ์ >1 ปี” เฉพาะเมื่อเลือกภูมิคุ้มกันต่ำ; การ์ดไวรัสตับอักเสบบีเพิ่มขั้นตอนตรวจ anti-HBs และฉีดวัคซีน (แนวทางระดับชาติ 2569 หน้า 5) และแหล่งอ้างอิงเปลี่ยนเป็นแนวทางฉบับเต็ม; คำชี้แจงและสัญลักษณ์ไม่อ้างข่าวเป็นแหล่งข้อมูลแล้ว (ใช้เฉพาะแนวทางเวชปฏิบัติ งานวิจัย ตำรา และเอกสารทางการ); การ์ดสารบ่งชี้มะเร็งมีหัวข้อแยกตามตัว (CEA, CA-125, AFP, CA 19-9); กล่องกรอกข้อมูลเหลือ 2 แถว (อายุพร้อมปีเกิด เพศ และปัจจัยเสี่ยง; แล้วตัวอย่าง) ปัจจัยเสี่ยงที่เลือกใช้ชื่อย่อ และย้ายปุ่มการ์ด/ตารางอายุไปไว้เหนือผลลัพธ์; แผงปัจจัยเสี่ยงด้านบนพับไว้เป็นค่าเริ่มต้น ส่วนปุ่มปัจจัยเสี่ยงในการ์ดเปิดไว้; เพิ่มชื่อผู้จัดทำใต้ชื่อแอป; การ์ดไม่เข้าเกณฑ์/ไม่แนะนำพับไว้ใต้แต่ละหมวด หมวดพับได้จากหัวข้อแถบสี ซ่อนแหล่งอ้างอิงเป็นค่าเริ่มต้น ความถี่ตรวจเป็นป้ายเด่น และปุ่มสัญลักษณ์/สรุปผู้ป่วย/อ้างอิงอยู่ข้างแท็บหมวด; เอาปุ่มพิมพ์ออก; หมายเหตุประวัติครอบครัวมะเร็งลำไส้ (อายุต่ำกว่า 40) ย้ายไปอยู่ใต้แนวทางสถาบันมะเร็งฯ (ไม่ใช่กรมการแพทย์); มะเร็งลำไส้ใหญ่และมะเร็งปากมดลูกเหลือการ์ดเดียว เลือกปัจจัยเสี่ยงบนการ์ดแล้วแสดงคำแนะนำของปัจจัยนั้นใต้หัวข้อของตัวเอง (เช่น ประวัติครอบครัว กลุ่มเสี่ยงสูง ภูมิคุ้มกันต่ำ); แถบในตารางอายุไม่ซ้ำชื่อแถวหรือช่วงอายุของตัวเอง; สรุปผู้ป่วยตัดรายการตรวจในวงเล็บออกจากชื่อ; การเปิด/พับ (แผงปัจจัยเสี่ยง รายละเอียดการ์ด ปุ่มปัจจัยเสี่ยง เอกสารอ้างอิง) และการสลับแท็บเคลื่อนไหวนุ่มนวล; ป้ายบนการ์ด (ความถี่ อายุ สปสช. ฟรี) ย้ายไปอยู่ใต้ชื่อการ์ด และระดับหลักฐานอยู่ใต้ข้อความของแนวทางนั้น; การ์ดปากมดลูก (30–65 ปี) แสดงวิธีตรวจ ความถี่ เกณฑ์หยุดตรวจ การเก็บตัวอย่างเอง และผู้ที่ฉีดวัคซีนตามราชวิทยาลัยฯ 2568; การ์ดเรียงลำดับคงที่ (ไม่ย้ายรายการที่ถึงกำหนดขึ้นก่อน) กดปัจจัยเสี่ยงแล้วการ์ดไม่ย้ายที่; เอาช่องวันที่ตรวจล่าสุด วันครบกำหนด ปุ่มถึงกำหนด และปุ่มล้างวันที่ออก; ตัดข้อความซ้ำในการ์ด: ชื่อแนวทาง ชื่อหน้าอ้างอิง อายุ และระดับหลักฐานที่หัวข้อหรือป้ายบอกแล้ว และหมายเหตุการ์ดสีเทาและการ์ดไม่แนะนำไม่ซ้ำรายการที่อยู่การ์ดอื่น; การ์ดปากมดลูกแสดงแถว HPV / Pap / VIA ของตาราง 2.2 และ 3.3 ครบทั้งอายุ ความถี่ และระดับหลักฐาน', 'ตรวจแถว Pap และ FOBT ในตารางผู้สูงอายุ (หน้า 56): เพิ่มหมายเหตุ Pap ที่ 60 และ 63 ปี แล้วตามความเหมาะสม และหมายเหตุไขมันที่ 80+ ปี', 'เทียบข้อความอธิบายของกรมการแพทย์ (หน้า 45–70) กับแอป: เพิ่มกลุ่มเสี่ยง HCV ที่เคยรับเลือด/อวัยวะก่อน 2535, เกณฑ์ขาดสารอาหารผู้สูงอายุ (Mindex/Demiquet), สูตร OSTA, ปัจจัยเสี่ยงมะเร็งท่อน้ำดี, และข้อความ NCCN เรื่อง CBE ≥60 ปี', 'ชื่อปัจจัยเสี่ยงวัณโรคและ HCV แสดงกลุ่มจากเชิงอรรถ DMS ครบ', 'เพิ่มเกณฑ์ Anti-HCV อายุ 40–60 ปี ตรวจ 1 ครั้ง (กรมการแพทย์ 2565)', 'ตารางอายุแสดงรายการที่ไม่แนะนำเป็นแถบเส้นประสีแดงในแต่ละหมวด', 'การ์ดมะเร็งลำไส้ใหญ่ระบุช่วงอายุ 50–75 ปี และอุบัติการณ์ตามอายุจากกรมการแพทย์ 2565', 'เอาหมายเหตุ FIT ทุก 2 ปีและ HPV ฟรี 30–59 ปี (จากข่าว) ออก และเพิ่มหมายเหตุอายุเปลี่ยน VIA เป็น Pap (55 / 60 ปี)', 'ย้ายการคัดกรองมะเร็งช่องปากและตรวจพยาธิใบไม้ตับ (มะเร็งท่อน้ำดี) ไปอยู่หมวดมะเร็ง', 'แสดงการ์ดพยาธิใบไม้ตับเป็นสีเทาเมื่อไม่ได้เลือกภาคอีสาน', 'เพิ่มกลุ่มเสี่ยงวัณโรคและ HCV จากเชิงอรรถกรมการแพทย์ 2565, อุบัติการณ์พยาธิใบไม้ตับ, และเหตุผลของการตรวจ CBC (โลหิตจาง ธาลัสซีเมีย)', 'คำอธิบายสัญลักษณ์อธิบายระดับหลักฐาน ก1–ง2 ของกรมการแพทย์', 'ย้ายปุ่มสัญลักษณ์ลงมาอยู่แถวสรุปจำนวน และเพิ่มปุ่มสนับสนุน (QR พร้อมเพย์)', 'แสดงปีเกิดโดยประมาณใต้ช่องอายุ การ์ดแสดงเฉพาะเกณฑ์ก่อน พ.ศ. 2535', 'ข้อความยาวบนการ์ดแยกเป็นหัวข้อย่อยเมื่อกดอ่านเพิ่ม'], en: ['Card sources now show one per line', 'New “All” button shows every section at once', 'Not-recommended tests now sit in their own section (tumor markers under Cancer, EKG under Labs) and the Avoid tab is gone', 'Added a thyroid TSH card for at-risk groups with 7 single risk factors from the Endocrine Society of Thailand 2568 guideline', 'Diabetes cards show the evidence grade and FPG result handling from the Thai DM CPG 2566 (PDF saved for offline use)', 'The thyroid not-recommended card now follows the Endocrine Society of Thailand 2568 guideline (TSH only in at-risk groups) instead of USPSTF', 'Thai CV Risk shows that DMS recommends it at 60+ with a footnote that the score is validated to 70; Anti-HCV card text fixed; evidence grades from other guidelines (HT 2567, HCC 2564, CKD 2565) added beside the DMS ones', 'Screening cards show the quality-of-evidence grade from the DMS 2565 tables; CBC uses ages 19–60, the DMS working-age group (p.8: 0–18 is child and adolescent)', 'Added detail and evidence grades for the not-recommended tests (PSA, CXR, uric acid, BUN, liver enzymes) from DMS 2565 appendix ก', 'Every card now groups its detail by source: [DMS 2565] first, then [Other CPG — guideline name]; tumor-marker card lists each marker under its own guideline (CEA, CA125, AFP, CA19-9 = USPSTF 2019); content audit: AFP risk groups corrected, HIV and liver cancer cards split by guideline, English matches Thai; every risk-only card (TB, HIV, occupational, pregnancy, liver cancer, lung, bowel high risk and family history, cervical follow-up and immunocompromised) now shows greyed until its risk is ticked; each card lists its risk factors as short buttons that tick them in the risk panel, folded to the ticked ones plus "+N"; the card chip says "For:" instead of "Age:" when it names a group rather than an age; English is the default language; the theme follows the device setting (light if none) unless you pick one with the sun/moon button; the NHSO handbook and NHSO slides show as one source (TH NHSO 2569); guideline headings show just the guideline name (no "Other CPG —"); low-risk and advanced adenoma, and the two hysterectomy options, can no longer both be ticked; the cervical card offers "Sex >1 yr" only when immunocompromised is ticked; the hepatitis B card adds the anti-HBs and vaccine step (national hepatitis B/C guideline 2569, p.5), and the reference now cites the full national guideline book; the disclaimer and Key no longer mention news as a source (sources are guidelines, papers, textbooks and official documents only); the tumor-marker card has one heading per marker (CEA, CA-125, AFP, CA 19-9); the input box is two rows (age with birth year, sex and risks; then examples), ticked risks use short names, and the Cards / Age table switch sits above the results; the risk factor panel is folded by default while each card shows its risk buttons open; credit line under the title; not-routine and not-recommended cards fold under each section, sections fold from a colour-strip header, sources are hidden by default, the interval is a bold pill, and Key / Summary / Sources sit beside the section tabs; the Print button is removed; the under-40 family-history colorectal note is now filed under the NCI colorectal guideline (not DMS); colorectal and cervical cancer are one card each, and ticking a risk on the card adds that risk’s recommendations under its own heading (e.g. Family history, High risk, Immunocompromised); age table bars no longer repeat the row name or their own age range; the patient summary drops bracketed test lists from titles; opening and folding (risk panel, card detail, risk buttons, references) and switching tabs now ease smoothly; card chips (interval, age, NHSO free) now sit under the card title, and each evidence grade sits under the bullets of its own guideline; the cervical card (30–65) lists the RTCOG 2568 test options, intervals, stopping rule, self-sampling and vaccinated-women rule; cards stay in a fixed order (no due-first sorting), so clicking a risk never moves them; removed the last-done dates, due-date lines, Due now filter and Clear dates button; card text trimmed: no guideline names, page-reference prefixes, ages or grades that the heading or chips already show, and greyed-card notes and not-recommended cards no longer repeat lists shown elsewhere; the cervical card lists the HPV / Pap / VIA rows of tables 2.2 and 3.3 with ages, intervals and grades', 'HBsAg card states it screens for liver cancer (HCC) risk, as in table 2.2', 'Checked the Pap and FOBT rows of the older-adult table (p.56): added the Pap-at-60-and-63 note and the cholesterol-at-80+ note', 'Checked the DMS explanatory text (p.45–70) against the app: added HCV risk for blood or organ before 1992, older-adult undernutrition cut-offs (Mindex/Demiquet), the OSTA formula, cholangiocarcinoma risk factors, and the NCCN note on CBE at 60+', 'TB and HCV risk toggle names now list the DMS footnote groups', 'Added the DMS Anti-HCV rule: age 40–60, once', 'The age table now shows not-recommended tests as dashed red bars in each group', 'Colorectal card now states ages 50–75 and the age-specific incidence from DMS 2565', 'Removed the news-based FIT every-2-years and free HPV 30–59 remarks, and added the VIA-to-Pap switch age note (55 / 60)', 'Oral cancer screening and the liver fluke stool test (cholangiocarcinoma) moved to the Cancer tab', 'The liver fluke card shows greyed out when Northeast is not ticked', 'Added TB and HCV risk groups from the DMS 2565 footnotes, the liver fluke incidence, and the reasons for CBC (anaemia, thalassaemia)', 'Key now explains the DMS evidence grades ก1–ง2; Key button moved down beside the due summary; added a Donate button (PromptPay QR)', 'Long card text splits into bullet points when expanded', 'Estimated birth year shown under the age box; cards show only the before-1992 cut-off'] },
         bugs: { th: [], en: [] }
@@ -1990,7 +2063,7 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
                     <span class="text-xs text-slate-600">${esc(desc)}</span>
                   </div>`).join('')}
               </div>
-              <h3 class="text-sm font-extrabold text-slate-800 mt-3 pt-3 border-t border-slate-200">${esc(t.changelog)}</h3>
+              <h3 id="changelog" class="text-sm font-extrabold text-slate-800 mt-3 pt-3 border-t border-slate-200">${esc(t.changelog)}</h3>
               ${changelogData.map((c) => `
                 <p class="text-[11px] font-bold text-slate-700 mt-2">${esc(c.version)} • ${esc(c.date[lang])}</p>
                 <ul class="text-xs text-slate-600 mt-1 space-y-1">${c.features[lang].concat(c.bugs[lang]).map((x) => `<li>• ${esc(x)}</li>`).join('')}</ul>`).join('')}
